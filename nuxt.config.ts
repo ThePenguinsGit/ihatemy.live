@@ -1,7 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from "@tailwindcss/vite";
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { GALLERY_PER_PAGE } from "./utils/gallery";
 import { SITE_DOMAIN, SITE_NAME, SITE_URL, resolveSiteComponents, resolveSitePlaceholders, resolveSitePlaceholdersDeep } from "./utils/site";
@@ -72,6 +72,24 @@ function lastCommitDate(file: string) {
   }
 }
 
+// Shared markdown sections live in content/snippets/ (outside every collection,
+// so they never become pages). A line like `:snippet{name="claims-flan"}` is
+// swapped for that file before parsing, which keeps body, rawbody and the
+// structured-data builders all seeing the same text. Indentation of the tag is
+// carried over so a snippet can sit inside a `:::card`.
+const SNIPPETS_DIR = join(process.cwd(), 'content', 'snippets')
+
+function includeSnippets(markdown: string) {
+  return markdown.replace(
+    /^([ \t]*):snippet\{name="([\w-]+)"\}[ \t]*\r?$/gm,
+    (_, indent: string, name: string) => readFileSync(join(SNIPPETS_DIR, `${name}.md`), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .map(line => line ? indent + line : line)
+      .join('\n'),
+  )
+}
+
 function docsLastmodUrls() {
   const root = join(process.cwd(), 'content/docs')
 
@@ -121,6 +139,12 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    'content:file:beforeParse'(ctx) {
+      // Mutate in place: rawbody is read from this same file object.
+      if (typeof ctx.file.body === 'string') {
+        ctx.file.body = includeSnippets(ctx.file.body)
+      }
+    },
     'content:file:afterParse'(ctx) {
       const content = ctx.content as Record<string, any>
 
