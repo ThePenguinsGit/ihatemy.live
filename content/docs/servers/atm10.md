@@ -4,7 +4,7 @@ description: 'All the Mods 10 server info for {siteName} - join at atm10.{siteDo
 pageTitle: 'All the Mods 10'
 seo:
   title: 'All the Mods 10 Server'
-position: 3.0
+position: 3.05
 ---
 ::row
 
